@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import SebeVerify from "sebeverify-sdk";
+import { useStartVerification } from "@/components/use-start-verification";
 
 interface User {
   id: string;
@@ -16,61 +15,7 @@ interface VerifyPromptProps {
 }
 
 export function VerifyPrompt({ user, failed, failureReason }: VerifyPromptProps) {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleVerify = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const configRes = await fetch("/api/config/sebeverify", {
-        method: "GET",
-        cache: "no-store",
-      });
-
-      if (!configRes.ok) {
-        throw new Error("Unable to load SebeVerify runtime config");
-      }
-
-      const config = (await configRes.json()) as {
-        apiKey?: string;
-        projectId?: string;
-      };
-
-      const apiKey = config.apiKey;
-      const projectId = config.projectId;
-
-      if (!apiKey || !projectId) {
-        throw new Error(
-          "Missing SebeVerify env vars: NEXT_PUBLIC_SEBEVERIFY_API_KEY, NEXT_PUBLIC_SEBEVERIFY_PROJECT_ID",
-        );
-      }
-
-      const apiKeyPattern = /^svk_[0-9a-fA-F-]+\.[-_A-Za-z0-9]+$/;
-      if (!apiKeyPattern.test(apiKey)) {
-        throw new Error(
-          "Invalid NEXT_PUBLIC_SEBEVERIFY_API_KEY format. Use the raw_key value (svk_<key_id>.<secret>) returned by POST /projects/{project_id}/api-keys or regenerate endpoint.",
-        );
-      }
-
-      const verifier = SebeVerify({
-        apiKey,
-        projectId,
-        redirectUrl: `${window.location.origin}/dashboard`,
-        webAppUrl: "https://sebe-verify-sdk.vercel.app/",
-        registerSessionUrl: `${window.location.origin}/api/sessions/register`,
-      });
-
-      await verifier.start();
-
-      // Re-enable the button so the user can retry if they cancel the modal.
-      setLoading(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to start verification");
-      setLoading(false);
-    }
-  };
+  const { start: handleVerify, loading, error } = useStartVerification();
 
   const iconWrapperClass = failed
     ? "w-20 h-20 mx-auto mb-6 bg-red-100 rounded-full flex items-center justify-center"
@@ -144,7 +89,7 @@ export function VerifyPrompt({ user, failed, failureReason }: VerifyPromptProps)
             )}
 
             <button
-              onClick={handleVerify}
+              onClick={() => void handleVerify()}
               disabled={loading}
               className="btn-primary w-full"
             >
@@ -156,8 +101,8 @@ export function VerifyPrompt({ user, failed, failureReason }: VerifyPromptProps)
             </button>
 
             <p className="mt-4 text-xs text-[var(--warm-gray)]">
-              This will open the SebeVerify SDK flow to complete identity
-              verification.
+              This opens SebeVerify. On a computer, you scan a QR code and
+              finish on your phone.
             </p>
           </div>
         </div>
