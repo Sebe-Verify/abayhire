@@ -3,10 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getEmployerJobs, getJobs, getMyApplications, getUserRole } from "@/actions";
-import {
-  checkVerificationStatus,
-  completeVerification,
-} from "@/actions/verification";
+import { checkVerificationStatus } from "@/actions/verification";
 import { signOut } from "@/actions/signout";
 import { getNotifications } from "@/actions/notifications";
 import { Header } from "@/components/ui/header";
@@ -28,8 +25,10 @@ export default async function DashboardPage({ searchParams }: Props) {
   if (!session) redirect("/signin");
 
   const params = await searchParams;
-  if (params.status === "success" && params.session) {
-    await completeVerification(params.session);
+  // SebeVerify sends the user back here with ?status=...&session=... The
+  // session was saved when it was started, and the result comes by
+  // webhook, so the URL is only cleaned up here. (Never trust it as a result.)
+  if (params.status || params.session) {
     redirect("/dashboard");
   }
 

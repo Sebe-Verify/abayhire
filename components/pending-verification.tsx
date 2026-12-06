@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useStartVerification } from "@/components/use-start-verification";
 
 interface PendingVerificationProps {
   pendingSessionId: string | null;
@@ -9,53 +10,14 @@ interface PendingVerificationProps {
 
 export function PendingVerification({ pendingSessionId }: PendingVerificationProps) {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { start: handleContinue, loading, error } = useStartVerification();
 
-  // Poll every 5 seconds — when the webhook fires and verifiedAt is set,
-  // the server re-render will redirect the user to the full dashboard.
+  // Check every 5 seconds. When the webhook sets verifiedAt (or a failure),
+  // the server render shows the dashboard (or the retry screen).
   useEffect(() => {
     const id = setInterval(() => router.refresh(), 5000);
     return () => clearInterval(id);
   }, [router]);
-
-  const handleContinue = async () => {
-    if (!pendingSessionId) return;
-    setLoading(true);
-    setError(null);
-
-    try {
-      const configRes = await fetch("/api/config/sebeverify", {
-        method: "GET",
-        cache: "no-store",
-      });
-
-      if (!configRes.ok) {
-        throw new Error("Unable to load SebeVerify runtime config");
-      }
-
-      const config = (await configRes.json()) as {
-        apiKey?: string;
-        projectId?: string;
-      };
-
-      const { apiKey, projectId } = config;
-
-      if (!apiKey || !projectId) {
-        throw new Error("Missing SebeVerify configuration");
-      }
-
-      const qs = new URLSearchParams({
-        returnUrl: `${window.location.origin}/dashboard`,
-        projectId,
-        apiKey,
-      });
-      window.location.href = `https://sebe-verify-sdk.vercel.app/verify/${pendingSessionId}?${qs.toString()}`;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to resume verification");
-      setLoading(false);
-    }
-  };
 
   return (
     <main className="flex-1 py-12 lg:py-20 gradient-mesh">
@@ -80,12 +42,12 @@ export function PendingVerification({ pendingSessionId }: PendingVerificationPro
             </div>
 
             <h1 className="font-[family-name:var(--font-display)] text-2xl text-[var(--charcoal)] mb-3">
-              Verification Under Review
+              Waiting for your verification
             </h1>
 
             <p className="text-[var(--warm-gray)] mb-6">
-              Your documents have been submitted and are being reviewed. This
-              usually takes under a minute. This page will update automatically.
+              Once your photos are sent, the check usually takes about two
+              minutes. This page updates by itself.
             </p>
 
             <div className="flex items-center justify-center gap-2 text-sm text-[var(--warm-gray)] mb-6">
@@ -105,15 +67,15 @@ export function PendingVerification({ pendingSessionId }: PendingVerificationPro
             {pendingSessionId && (
               <>
                 <button
-                  onClick={handleContinue}
+                  onClick={() => void handleContinue()}
                   disabled={loading}
                   className="btn-secondary w-full text-sm"
                 >
-                  {loading ? "Resuming…" : "Continue to Verification"}
+                  {loading ? "Starting…" : "Start verification again"}
                 </button>
 
                 <p className="mt-3 text-xs text-[var(--warm-gray)]">
-                  Taking too long? Resume where you left off.
+                  Closed the window before you finished? Start again here.
                 </p>
               </>
             )}
